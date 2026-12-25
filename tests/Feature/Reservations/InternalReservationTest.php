@@ -27,6 +27,28 @@ class InternalReservationTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_extra_charge_accepts_decimal_quantity_without_half_step_restriction(): void
+    {
+        [$user, $space] = $this->context();
+        $group = ReservationGroup::factory()->create(['company_id' => $user->company_id, 'status' => 'pending_payment']);
+        $reservation = Reservation::factory()->create([
+            'company_id' => $user->company_id, 'reservation_group_id' => $group->id,
+            'space_id' => $space->id, 'status' => 'pending_payment',
+        ]);
+        ExtraChargeCategory::ensureDefaultsForCompany((int) $user->company_id);
+        $category = ExtraChargeCategory::query()->where('company_id', $user->company_id)->where('is_active', true)->firstOrFail();
+
+        $this->actingAs($user)->post(route('admin.reservations.extra-charges.store', $reservation), [
+            'extra_charge_category_id' => $category->id,
+            'quantity' => '1.59',
+            'unit_price' => 10,
+        ])->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('reservation_extra_charges', [
+            'reservation_id' => $reservation->id, 'quantity' => '1.59', 'unit_price' => '10.00', 'total' => '15.90',
+        ]);
+    }
+
     public function test_existing_past_arrival_can_be_kept_when_extending_reservation(): void
     {
         [$user, $space] = $this->context();

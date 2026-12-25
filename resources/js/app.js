@@ -5631,6 +5631,7 @@ function initExtraChargeForms(scope = document) {
         initTomSelects(form);
 
         const unit = form.querySelector('[data-extra-charge-unit]');
+        const quantity = form.querySelector('[data-extra-charge-quantity]');
         const category = form.querySelector('[data-extra-charge-category]');
 
         unit?.addEventListener('input', () => {
@@ -5638,19 +5639,19 @@ function initExtraChargeForms(scope = document) {
             updateExtraChargeForm(form);
         });
 
-        const adjustUnit = (amount) => {
-            if (!unit) return;
-            unit.value = Math.max(0, Math.round(((Number(unit.value) || 0) + amount) * 100) / 100).toFixed(2);
-            unit.dispatchEvent(new Event('input', { bubbles: true }));
+        const adjustQuantity = (amount) => {
+            if (!quantity) return;
+            quantity.value = Math.max(0.5, Math.round(((Number(quantity.value) || 0) + amount) * 100) / 100).toFixed(2);
+            quantity.dispatchEvent(new Event('input', { bubbles: true }));
         };
 
         form.querySelectorAll('[data-extra-charge-adjust]').forEach((button) => {
-            button.addEventListener('click', () => adjustUnit(Number(button.dataset.extraChargeAdjust)));
+            button.addEventListener('click', () => adjustQuantity(Number(button.dataset.extraChargeAdjust)));
         });
-        unit?.addEventListener('keydown', (event) => {
+        quantity?.addEventListener('keydown', (event) => {
             if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
                 event.preventDefault();
-                adjustUnit(event.key === 'ArrowUp' ? 0.5 : -0.5);
+                adjustQuantity(event.key === 'ArrowUp' ? 0.5 : -0.5);
             }
         });
 

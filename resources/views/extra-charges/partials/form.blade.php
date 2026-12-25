@@ -47,15 +47,17 @@
             <div class="col-md-4">
                 <label class="form-label" for="extra-charge-unit">Unitario</label>
                 <div class="input-group">
-                    <button class="btn btn-outline-secondary" type="button" data-extra-charge-adjust="-0.5" aria-label="Disminuir precio unitario">−</button>
-                    <input class="form-control" id="extra-charge-unit" type="number" name="unit_price" min="0" step="any" data-extra-charge-unit required>
-                    <button class="btn btn-outline-secondary" type="button" data-extra-charge-adjust="0.5" aria-label="Aumentar precio unitario">+</button>
+                    <input class="form-control" id="extra-charge-unit" type="number" name="unit_price" min="0" step="0.5" data-extra-charge-unit required>
                     <span class="input-group-text">{{ company_currency_symbol() }}</span>
                 </div>
             </div>
             <div class="col-md-4">
                 <label class="form-label" for="extra-charge-quantity">Cantidad</label>
-                <input class="form-control" id="extra-charge-quantity" type="number" name="quantity" min="0.5" step="0.5" value="1" data-extra-charge-quantity required>
+                <div class="input-group">
+                    <button class="btn btn-outline-secondary" type="button" data-extra-charge-adjust="-0.5" aria-label="Disminuir cantidad">−</button>
+                    <input class="form-control" id="extra-charge-quantity" type="number" name="quantity" min="0.5" step="any" value="1" data-extra-charge-quantity required>
+                    <button class="btn btn-outline-secondary" type="button" data-extra-charge-adjust="0.5" aria-label="Aumentar cantidad">+</button>
+                </div>
             </div>
             <div class="col-12">
                 <div class="d-flex justify-content-between align-items-center border rounded px-3 py-2">

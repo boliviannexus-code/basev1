@@ -103,7 +103,7 @@ class ExtraChargeController extends Controller
             ],
             'date' => ['nullable', 'date'],
             'detail' => ['nullable', 'string', 'max:255'],
-            'quantity' => ['required', 'numeric', 'min:0.5', 'multiple_of:0.5'],
+            'quantity' => ['required', 'numeric', 'min:0.5'],
             'unit_price' => ['required', 'numeric', 'min:0'],
         ]);
     }

@@ -5882,14 +5882,14 @@ button.public-calendar-day:disabled {
 .economic-series-toggle { display: inline-flex; align-items: center; gap: .4rem; border: 1px solid var(--tblr-border-color); border-radius: 999px; padding: .3rem .65rem; color: var(--tblr-body-color); background: var(--tblr-bg-surface); font: inherit; cursor: pointer; }
 .economic-series-toggle[aria-pressed="false"] { opacity: .5; text-decoration: line-through; }
 .economic-series-toggle:focus-visible { outline: 2px solid var(--tblr-primary); outline-offset: 2px; }
-/* The extra charge price uses its own half-unit controls. */
-[data-extra-charge-unit] {
+/* The extra charge quantity uses its own half-unit controls. */
+[data-extra-charge-quantity] {
     -moz-appearance: textfield;
     appearance: textfield;
 }
 
-[data-extra-charge-unit]::-webkit-inner-spin-button,
-[data-extra-charge-unit]::-webkit-outer-spin-button {
+[data-extra-charge-quantity]::-webkit-inner-spin-button,
+[data-extra-charge-quantity]::-webkit-outer-spin-button {
     -webkit-appearance: none;
     margin: 0;
 }
