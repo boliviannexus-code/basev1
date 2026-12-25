@@ -135,6 +135,7 @@ class InternalReservationTest extends TestCase
         $this->assertNull($group->guest_document);
         $this->assertNull($group->guest_birth_country_id);
         $this->assertSame(2, $group->reservations()->count());
+        $this->assertSame([2, 2], $group->reservations()->orderBy('id')->pluck('guests')->map(fn ($guests) => (int) $guests)->all());
         $this->assertSame('400.00', $group->total_amount);
         $this->assertSame('0.00', $group->advance_amount);
         $this->assertSame('400.00', $group->balance_amount);

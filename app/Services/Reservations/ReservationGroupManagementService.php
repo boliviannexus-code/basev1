@@ -63,7 +63,12 @@ class ReservationGroupManagementService
                     ]);
                 }
 
-                if (array_key_exists('full_room', $reservationData)) {
+                if (isset($reservationData['resource'])) {
+                    $this->changeResource($reservation, $reservationData);
+                    $reservation->refresh();
+                }
+
+                if (! isset($reservationData['resource']) && array_key_exists('full_room', $reservationData)) {
                     $this->changeRoomMode($reservation, $reservationData);
                     $reservation->refresh();
                 }
@@ -279,6 +284,47 @@ class ReservationGroupManagementService
             'check_in' => $data['check_in'], 'check_out' => CarbonImmutable::parse($data['check_in'])->addDays((int) $data['nights'])->toDateString(),
             'price_per_night' => $reservation->price_per_person,
         ], auth()->user());
+    }
+
+    private function changeResource(Reservation $reservation, array $data): void
+    {
+        $reservation->loadMissing(['roomItems', 'bedUnitItems']);
+        $bedId = $reservation->bedUnitItems->first()?->room_bed_unit_id;
+        $roomId = $reservation->roomItems->first()?->space_room_id ?? $reservation->space_room_id;
+        $current = $bedId ? 'bed:'.$bedId : ($roomId ? 'room:'.$roomId : 'space:'.$reservation->space_id);
+        $moves = app(ReservationMoveService::class);
+
+        if ($data['resource'] === $current) {
+            if ((int) $data['guests'] !== (int) $reservation->guests) {
+                try {
+                    $moves->validateCurrentCapacity($reservation, (int) $data['guests']);
+                } catch (ValidationException $exception) {
+                    throw ValidationException::withMessages(["reservations.{$reservation->id}.guests" => collect($exception->errors())->flatten()->first()]);
+                }
+            }
+
+            return;
+        }
+
+        $checkIn = CarbonImmutable::parse($data['check_in'])->toDateString();
+        $checkOut = CarbonImmutable::parse($checkIn)->addDays((int) $data['nights'])->toDateString();
+        $resource = collect($moves->availableResources($reservation, $checkIn, $checkOut))->firstWhere('key', $data['resource']);
+        if (! $resource) {
+            throw ValidationException::withMessages(["reservations.{$reservation->id}.resource" => 'El recurso seleccionado no está disponible para esas fechas.']);
+        }
+
+        $prices = $this->currency->normalizeStayPrices($data, (int) $reservation->company_id);
+        try {
+            $moves->move($reservation, [
+                ...$resource,
+                'guests' => (int) $data['guests'],
+                'check_in' => $checkIn,
+                'check_out' => $checkOut,
+                'price_per_night' => $prices['price_per_night_bob'],
+            ], auth()->user());
+        } catch (ValidationException $exception) {
+            throw ValidationException::withMessages(["reservations.{$reservation->id}.resource" => collect($exception->errors())->flatten()->first()]);
+        }
     }
 
     private function updateReservation(Reservation $reservation, array $data): Reservation

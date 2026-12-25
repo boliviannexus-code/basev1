@@ -133,14 +133,12 @@
                                 $exchangeRate = old("reservations.{$reservation->id}.exchange_rate", $currentExchangeRate?->rate);
                                 $priceBob = old("reservations.{$reservation->id}.price_per_night_bob", number_format((float) $reservation->price_per_person, 2, '.', ''));
                                 $priceUsd = old("reservations.{$reservation->id}.price_per_night_usd", filled($exchangeRate) && (float) $exchangeRate > 0 ? number_format((float) $reservation->price_per_person / (float) $exchangeRate, 2, '.', '') : '');
-                                $singleBed = $reservation->bedUnitItems->count() === 1 ? $reservation->bedUnitItems->first()->bedUnit : null;
-                                $singleRoom = $singleBed?->room ?? ($reservation->roomItems->count() === 1 ? $reservation->roomItems->first()->room : null);
-                                $canChangeRoomMode = $reservation->shouldBlockAvailability() && $singleRoom?->sale_mode === 'flexible' && ($singleBed || $reservation->roomItems->count() === 1) && $reservation->check_in->gte(today());
-                                $roomOptions = $canChangeRoomMode ? collect(app(\App\Services\Reservations\ReservationMoveService::class)->availableResources($reservation, $reservation->check_in->toDateString(), $reservation->check_out->toDateString()))->where('space_room_id', $singleRoom->id) : collect();
-                                $fullOption = $roomOptions->firstWhere('resource_type', 'shared_room');
-                                $beds = $roomOptions->where('resource_type', 'shared_bed_unit');
-                                $isFull = (bool) old("reservations.{$reservation->id}.full_room", ! $singleBed);
-                                $selectedBed = old("reservations.{$reservation->id}.bed_unit_id", $singleBed?->id ?? $beds->firstWhere('available', true)['room_bed_unit_id'] ?? '');
+                                $bedId = $reservation->bedUnitItems->first()?->room_bed_unit_id;
+                                $roomId = $reservation->roomItems->first()?->space_room_id ?? $reservation->space_room_id;
+                                $currentKey = $bedId ? 'bed:'.$bedId : ($roomId ? 'room:'.$roomId : 'space:'.$reservation->space_id);
+                                $selectedKey = old("reservations.{$reservation->id}.resource", $currentKey);
+                                $canChangeResource = $reservation->shouldBlockAvailability() && $reservation->check_in->gte(today());
+                                $resources = $canChangeResource ? app(\App\Services\Reservations\ReservationMoveService::class)->availableResources($reservation, $reservation->check_in->toDateString(), $reservation->check_out->toDateString()) : [];
 
                             @endphp
                             <div class="check-in-stay-row" data-reservation-date-row data-check-in-price-reference-row>
@@ -157,27 +155,20 @@
                                 <div class="row g-3">
                                     <div class="col-12">
                                         <label class="form-label">Espacio / habitacion</label>
-                                        <input class="form-control" value="{{ $resourceLabel($reservation) }}" disabled>
-                                        @if ($canChangeRoomMode)
-                                            <div class="mt-2" data-reservation-room-mode>
-                                                <input type="hidden" name="reservations[{{ $reservation->id }}][full_room]" value="0">
-                                                <label class="check-in-switch check-in-switch-sm">
-                                                    <input class="form-check-input" type="checkbox" name="reservations[{{ $reservation->id }}][full_room]" value="1" data-reservation-full-room @checked($isFull) @disabled(! ($fullOption['available'] ?? false) && ! $isFull)>
-                                                    <span>Habitación completa</span>
-                                                </label>
-                                                <div class="form-hint {{ ! ($fullOption['available'] ?? false) ? 'text-warning' : '' }}">{{ ($fullOption['available'] ?? false) ? 'Capacidad habitación completa: '.($fullOption['capacity'] ?? '-') : 'Habitación completa no disponible en estas fechas.' }} La disponibilidad se verifica al guardar.</div>
-                                                <div class="mt-2" data-reservation-bed-wrap>
-                                                    <label class="form-label">Cama</label>
-                                                    <select class="form-select" name="reservations[{{ $reservation->id }}][bed_unit_id]" data-reservation-bed>
-                                                        <option value="">Seleccionar cama</option>
-                                                        @foreach ($beds as $bed)
-                                                            <option value="{{ $bed['room_bed_unit_id'] }}" @selected((string) $selectedBed === (string) $bed['room_bed_unit_id']) @disabled(! $bed['available'])>{{ $bed['label'] }}{{ ! $bed['available'] ? ' · No disponible' : '' }}</option>
-                                                        @endforeach
-                                                    </select>
-                                                </div>
-                                            </div>
+                                        @if ($canChangeResource)
+                                            <select class="form-select @error("reservations.{$reservation->id}.resource") is-invalid @enderror" name="reservations[{{ $reservation->id }}][resource]" data-group-resource data-current-key="{{ $currentKey }}" data-resources-url="{{ route('admin.reservations.move.create', $reservation) }}">
+                                                @if (! collect($resources)->contains('key', $currentKey))
+                                                    <option value="{{ $currentKey }}" @selected($selectedKey === $currentKey)>{{ $resourceLabel($reservation) }} · Actual</option>
+                                                @endif
+                                                @foreach ($resources as $resource)
+                                                    <option value="{{ $resource['key'] }}" @selected($selectedKey === $resource['key']) @disabled(! $resource['available'] && $resource['key'] !== $currentKey)>{{ $resource['label'] }} · {{ match ($resource['resource_type']) { 'shared_room' => 'Habitación completa', 'shared_bed_unit' => 'Cama', default => 'Espacio completo' } }} · Cap. {{ $resource['capacity'] }}{{ ! $resource['available'] ? ' · No disponible' : '' }}</option>
+                                                @endforeach
+                                            </select>
+                                            <div class="form-hint" data-group-resource-hint>La disponibilidad se verifica al guardar.</div>
+                                            @error("reservations.{$reservation->id}.resource")<div class="invalid-feedback">{{ $message }}</div>@enderror
                                         @else
-                                            <div class="form-hint">Para cambiar de recurso usa la opción de mover reserva desde ocupabilidad.</div>
+                                            <input class="form-control" value="{{ $resourceLabel($reservation) }}" disabled>
+                                            <div class="form-hint">El recurso no se puede cambiar para esta reserva o fecha.</div>
                                         @endif
                                     </div>
                                     <div class="col-sm-6 col-lg-2">

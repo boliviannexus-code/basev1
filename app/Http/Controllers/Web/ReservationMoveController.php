@@ -19,7 +19,7 @@ class ReservationMoveController extends Controller
         private readonly ReservationMoveService $moves,
     ) {}
 
-    public function create(Request $request, Reservation $reservation): View
+    public function create(Request $request, Reservation $reservation): View|JsonResponse
     {
         $this->ensureOwnership($reservation);
         $reservation->loadMissing([
@@ -39,6 +39,10 @@ class ReservationMoveController extends Controller
 
         if ($checkOut->lte($checkIn)) {
             $checkOut = $checkIn->addDay();
+        }
+
+        if ($request->wantsJson()) {
+            return response()->json(['resources' => $this->moves->availableResources($reservation, $checkIn->toDateString(), $checkOut->toDateString())]);
         }
 
         return view('reservations.move.create', [

@@ -351,7 +351,7 @@ class InternalReservationService
             'check_in' => $data['check_in'],
             'check_out' => $data['check_out'],
             'nights' => $nights,
-            'guests' => $group->guests,
+            'guests' => (int) ($resource['stay']['people_count'] ?? $group->guests),
             'price_per_person' => $resource['price_per_night'],
             'subtotal_amount' => $resource['total_amount'],
             'total_amount' => $resource['total_amount'],

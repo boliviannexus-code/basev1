@@ -18,6 +18,91 @@ class ReservationMoveTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_group_edit_moves_one_space_with_its_own_people_count(): void
+    {
+        [$user, $reservation, $target] = $this->context();
+        $group = $reservation->reservationGroup;
+        $group->update(['guests' => 11]);
+        $reservation->update(['guests' => 11]); // Historical groups stored the total on each child.
+        $otherSpace = Space::factory()->create(['company_id' => $user->company_id, 'status' => 'active', 'max_capacity' => 10]);
+        $other = Reservation::factory()->create([
+            'company_id' => $user->company_id, 'reservation_group_id' => $group->id,
+            'space_id' => $otherSpace->id, 'status' => 'pending_payment', 'guests' => 9,
+            'check_in' => $reservation->check_in, 'check_out' => $reservation->check_out, 'nights' => 2,
+        ]);
+        $payload = [
+            'guest_name' => $group->guest_name, 'total_people' => 11,
+            'reservations' => [
+                $reservation->id => [
+                    'resource' => 'space:'.$target->id, 'guests' => 2,
+                    'check_in' => $reservation->check_in->toDateString(), 'check_out' => $reservation->check_out->toDateString(),
+                    'nights' => 2, 'price_per_night_bob' => 100, 'price_per_night_usd' => 14.37, 'exchange_rate' => 6.96,
+                ],
+            ],
+        ];
+        $this->actingAs($user)->patchJson(route('admin.reservation-groups.update', $group), $payload)->assertOk();
+        $this->assertSame($target->id, $reservation->refresh()->space_id);
+        $this->assertSame(2, (int) $reservation->guests);
+        $this->assertSame($otherSpace->id, $other->refresh()->space_id);
+        $this->assertSame(9, (int) $other->guests);
+        $this->assertSame(11, (int) $group->refresh()->guests);
+    }
+
+    public function test_group_edit_rejects_insufficient_capacity_and_rolls_back(): void
+    {
+        [$user, $reservation, $target] = $this->context();
+        $group = $reservation->reservationGroup;
+        $originalSpace = $reservation->space_id;
+        $this->actingAs($user)->patchJson(route('admin.reservation-groups.update', $group), [
+            'guest_name' => 'Nombre cambiado',
+            'reservations' => [$reservation->id => [
+                'resource' => 'space:'.$target->id, 'guests' => 3,
+                'check_in' => $reservation->check_in->toDateString(), 'check_out' => $reservation->check_out->toDateString(),
+                'nights' => 2, 'price_per_night_bob' => 100, 'price_per_night_usd' => 14.37, 'exchange_rate' => 6.96,
+            ]],
+        ])->assertUnprocessable()->assertJsonValidationErrors("reservations.{$reservation->id}.resource");
+        $this->assertSame($originalSpace, $reservation->refresh()->space_id);
+        $this->assertNotSame('Nombre cambiado', $group->refresh()->guest_name);
+    }
+
+    public function test_group_edit_rejects_unavailable_space(): void
+    {
+        [$user, $reservation, $target] = $this->context();
+        $group = $reservation->reservationGroup;
+        OccupancyBlock::factory()->create([
+            'company_id' => $user->company_id, 'space_id' => $target->id, 'status' => 'active',
+            'start_date' => $reservation->check_in->toDateString(),
+            'end_date' => $reservation->check_out->copy()->subDay()->toDateString(),
+        ]);
+        $originalSpace = $reservation->space_id;
+        $this->actingAs($user)->patchJson(route('admin.reservation-groups.update', $group), [
+            'guest_name' => $group->guest_name,
+            'reservations' => [$reservation->id => [
+                'resource' => 'space:'.$target->id, 'guests' => 1,
+                'check_in' => $reservation->check_in->toDateString(), 'check_out' => $reservation->check_out->toDateString(),
+                'nights' => 2, 'price_per_night_bob' => 100, 'price_per_night_usd' => 14.37, 'exchange_rate' => 6.96,
+            ]],
+        ])->assertUnprocessable()->assertJsonValidationErrors("reservations.{$reservation->id}.resource");
+        $this->assertSame($originalSpace, $reservation->refresh()->space_id);
+    }
+
+    public function test_move_accepts_corrected_people_count_for_an_existing_group(): void
+    {
+        [$user, $reservation, $target] = $this->context();
+        $reservation->reservationGroup->update(['guests' => 11]);
+        $reservation->update(['guests' => 11]);
+        $payload = [
+            'resource_type' => 'private_space', 'space_id' => $target->id,
+            'check_in' => $reservation->check_in->toDateString(), 'check_out' => $reservation->check_out->toDateString(),
+            'price_per_night' => 100, 'guests' => 3,
+        ];
+        $this->actingAs($user)->postJson(route('admin.reservations.move.store', $reservation), $payload)->assertUnprocessable();
+        $payload['guests'] = 2;
+        $this->postJson(route('admin.reservations.move.store', $reservation), $payload)->assertOk();
+        $this->assertSame(2, (int) $reservation->refresh()->guests);
+        $this->assertSame(11, (int) $reservation->reservationGroup->guests);
+    }
+
     public function test_staff_can_move_reservation_to_available_space_and_grid_exposes_move_action(): void
     {
         $this->travelTo(now()->startOfDay());
@@ -160,11 +245,11 @@ class ReservationMoveTest extends TestCase
         $this->postJson(route('admin.reservations.move.store', $reservation), $payload)->assertOk();
         $this->assertDatabaseHas('reservation_bed_units', ['reservation_id' => $reservation->id, 'room_bed_unit_id' => $bed->id]);
         $group = $reservation->reservationGroup()->firstOrFail();
-        $this->get(route('admin.reservation-groups.edit', $group))->assertOk()->assertSee('data-reservation-full-room', false);
+        $this->get(route('admin.reservation-groups.edit', $group))->assertOk()->assertSee('data-group-resource', false)->assertSee('room:'.$room->id)->assertSee('bed:'.$bed->id);
         $edit = ['guest_name' => $group->guest_name, 'reservations' => [$reservation->id => [
             'check_in' => $payload['check_in'], 'check_out' => $payload['check_out'], 'nights' => 2, 'guests' => 1,
             'price_per_night_bob' => 80, 'price_per_night_usd' => 11.49, 'exchange_rate' => 6.96,
-            'full_room' => 1, 'bed_unit_id' => $bed->id,
+            'resource' => 'room:'.$room->id,
         ]]];
         $conflict->restore();
         $this->patchJson(route('admin.reservation-groups.update', $group), $edit)->assertUnprocessable();
@@ -172,7 +257,7 @@ class ReservationMoveTest extends TestCase
         $conflict->delete();
         $this->patchJson(route('admin.reservation-groups.update', $group), $edit)->assertOk()->assertJsonPath('redirect_url', route('occupancy.index'));
         $this->assertDatabaseHas('reservation_rooms', ['reservation_id' => $reservation->id, 'space_room_id' => $room->id]);
-        $edit['reservations'][$reservation->id]['full_room'] = 0;
+        $edit['reservations'][$reservation->id]['resource'] = 'bed:'.$bed->id;
         $this->patchJson(route('admin.reservation-groups.update', $group), $edit)->assertOk();
         $this->assertDatabaseHas('reservation_bed_units', ['reservation_id' => $reservation->id, 'room_bed_unit_id' => $bed->id]);
     }

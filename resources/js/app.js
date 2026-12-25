@@ -5638,6 +5638,22 @@ function initExtraChargeForms(scope = document) {
             updateExtraChargeForm(form);
         });
 
+        const adjustUnit = (amount) => {
+            if (!unit) return;
+            unit.value = Math.max(0, Math.round(((Number(unit.value) || 0) + amount) * 100) / 100).toFixed(2);
+            unit.dispatchEvent(new Event('input', { bubbles: true }));
+        };
+
+        form.querySelectorAll('[data-extra-charge-adjust]').forEach((button) => {
+            button.addEventListener('click', () => adjustUnit(Number(button.dataset.extraChargeAdjust)));
+        });
+        unit?.addEventListener('keydown', (event) => {
+            if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+                event.preventDefault();
+                adjustUnit(event.key === 'ArrowUp' ? 0.5 : -0.5);
+            }
+        });
+
         form.addEventListener('input', () => updateExtraChargeForm(form));
         category?.addEventListener('change', () => {
             if (unit) {
@@ -5812,6 +5828,10 @@ function initReservationMoveForms(scope = document) {
                 return;
             }
 
+            const guests = form.querySelector('[name="guests"]');
+            const freshGuests = fresh.querySelector('[name="guests"]');
+            if (guests && freshGuests) freshGuests.value = guests.value;
+
             form.replaceWith(fresh);
             disableBusinessFormAutocomplete(fresh);
             initRoomChangeForms(fresh.parentElement ?? document);
@@ -5882,6 +5902,38 @@ function initReservationGroupForms(scope = document) {
             const checkIn = row.querySelector('[data-reservation-check-in]');
             const checkOut = row.querySelector('[data-reservation-check-out]');
             const nightsInput = row.querySelector('[data-reservation-nights]');
+            const resourceSelect = row.querySelector('[data-group-resource]');
+            const resourceHint = row.querySelector('[data-group-resource-hint]');
+            let requestId = 0;
+
+            const reloadResources = async () => {
+                if (!resourceSelect || !checkIn?.value || !checkOut?.value) return;
+                const id = ++requestId;
+                const params = new URLSearchParams({ check_in: checkIn.value, check_out: checkOut.value });
+                if (resourceHint) resourceHint.textContent = 'Consultando disponibilidad...';
+                try {
+                    const response = await fetch(`${resourceSelect.dataset.resourcesUrl}?${params}`, { headers: { Accept: 'application/json' } });
+                    if (!response.ok) throw new Error('availability');
+                    const { resources } = await response.json();
+                    if (id !== requestId) return;
+                    const selected = resourceSelect.value;
+                    const selectedLabel = resourceSelect.selectedOptions[0]?.textContent || selected;
+                    resourceSelect.replaceChildren();
+                    if (!resources.some((resource) => resource.key === selected)) {
+                        resourceSelect.add(new Option(selectedLabel, selected));
+                    }
+                    resources.forEach((resource) => {
+                        const type = resource.resource_type === 'shared_room' ? 'Habitación completa' : resource.resource_type === 'shared_bed_unit' ? 'Cama' : 'Espacio completo';
+                        const option = new Option(`${resource.label} · ${type} · Cap. ${resource.capacity}${resource.available ? '' : ' · No disponible'}`, resource.key);
+                        option.disabled = !resource.available && resource.key !== selected;
+                        resourceSelect.add(option);
+                    });
+                    resourceSelect.value = selected;
+                    if (resourceHint) resourceHint.textContent = 'La disponibilidad se verifica al guardar.';
+                } catch {
+                    if (id === requestId && resourceHint) resourceHint.textContent = 'No se pudo actualizar la disponibilidad; se verificará al guardar.';
+                }
+            };
 
             const currentNights = () => Math.max(parseInt(nightsInput?.value || '1', 10), 1);
 
@@ -5905,6 +5957,7 @@ function initReservationGroupForms(scope = document) {
                 if (nextCheckOut) {
                     checkOut.value = nextCheckOut;
                 }
+                reloadResources();
             };
 
             checkIn?.addEventListener('change', syncCheckOut);
@@ -5955,6 +6008,7 @@ function initReservationGroupForms(scope = document) {
                     checkOut.min = minCheckOut;
                 }
                 if (nightsInput) nightsInput.value = String(linkedNights);
+                checkIn?.dispatchEvent(new Event('change'));
             });
         };
 

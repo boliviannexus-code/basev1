@@ -48,6 +48,7 @@ class MoveReservationRequest extends FormRequest
             'check_in' => ['required', 'date', 'after_or_equal:today'],
             'check_out' => ['required', 'date', 'after:check_in'],
             'price_per_night' => ['required', 'numeric', 'min:0'],
+            'guests' => ['sometimes', 'required', 'integer', 'min:1'],
             'notes' => ['nullable', 'string', 'max:3000'],
         ];
     }

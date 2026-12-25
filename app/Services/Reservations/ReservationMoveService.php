@@ -53,6 +53,14 @@ class ReservationMoveService
             ->all();
     }
 
+    public function validateCurrentCapacity(Reservation $reservation, int $guests): void
+    {
+        $reservation->loadMissing(['space', 'roomItems.room.beds', 'roomItems.room.bedUnits.bedType', 'bedUnitItems.bedUnit.bedType']);
+        $bed = $reservation->bedUnitItems->first()?->bedUnit;
+        $room = $reservation->roomItems->first()?->room;
+        $this->ensureCapacity($guests, $reservation->space, $room, $bed);
+    }
+
     public function move(Reservation $reservation, array $data, ?User $user = null): Reservation
     {
         return DB::transaction(function () use ($reservation, $data, $user): Reservation {
@@ -86,7 +94,8 @@ class ReservationMoveService
 
             [$space, $room, $bedUnit] = $this->resolveResource($reservation, $data);
             $this->ensureResourceType((string) $data['resource_type'], $space, $room, $bedUnit);
-            $this->ensureCapacity((int) $reservation->guests, $space, $room, $bedUnit);
+            $guests = (int) ($data['guests'] ?? $reservation->guests);
+            $this->ensureCapacity($guests, $space, $room, $bedUnit);
             $this->ensureResourceAvailable($reservation, $space, $room, $bedUnit, $checkIn->toDateString(), $checkOut->toDateString());
 
             $oldDates = $this->nightDates(
@@ -105,6 +114,7 @@ class ReservationMoveService
                 'check_in' => $checkIn->toDateString(),
                 'check_out' => $checkOut->toDateString(),
                 'nights' => count($newDates),
+                'guests' => $guests,
                 'price_per_person' => $price,
                 'subtotal_amount' => $subtotal,
                 'total_amount' => $total,

@@ -47,7 +47,9 @@
             <div class="col-md-4">
                 <label class="form-label" for="extra-charge-unit">Unitario</label>
                 <div class="input-group">
-                    <input class="form-control" id="extra-charge-unit" type="number" name="unit_price" min="0" step="0.5" data-extra-charge-unit required>
+                    <button class="btn btn-outline-secondary" type="button" data-extra-charge-adjust="-0.5" aria-label="Disminuir precio unitario">−</button>
+                    <input class="form-control" id="extra-charge-unit" type="number" name="unit_price" min="0" step="any" data-extra-charge-unit required>
+                    <button class="btn btn-outline-secondary" type="button" data-extra-charge-adjust="0.5" aria-label="Aumentar precio unitario">+</button>
                     <span class="input-group-text">{{ company_currency_symbol() }}</span>
                 </div>
             </div>
