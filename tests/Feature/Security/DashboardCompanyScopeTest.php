@@ -7,6 +7,7 @@ use App\Models\Company;
 use App\Models\Guest;
 use App\Models\PrivateSpaceType;
 use App\Models\ReservationGroup;
+use App\Models\Reservation;
 use App\Models\RoomBedUnit;
 use App\Models\SharedSpaceType;
 use App\Models\Space;
@@ -22,6 +23,51 @@ use Tests\TestCase;
 class DashboardCompanyScopeTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_today_reservations_include_pending_and_individual_space_arrivals_once_per_group(): void
+    {
+        Permission::findOrCreate('dashboard.view');
+        $company = Company::factory()->create();
+        $otherCompany = Company::factory()->create();
+        $user = User::factory()->create(['company_id' => $company->id]);
+        $user->givePermissionTo('dashboard.view');
+        $space = $this->privateSpace($company, 'Espacio local');
+        $group = ReservationGroup::factory()->create([
+            'company_id' => $company->id, 'code' => 'RSG-TEST-TODAY', 'status' => 'pending_payment',
+            'check_in' => today()->subDay(), 'check_out' => today()->addDays(2),
+        ]);
+        foreach (['pending_payment', 'payment_under_review'] as $status) {
+            Reservation::factory()->create([
+                'company_id' => $company->id, 'reservation_group_id' => $group->id, 'space_id' => $space->id,
+                'status' => $status, 'check_in' => today(), 'check_out' => today()->addDay(),
+            ]);
+        }
+        $single = Reservation::factory()->create([
+            'company_id' => $company->id, 'reservation_group_id' => null, 'space_id' => $space->id,
+            'status' => 'payment_under_review', 'check_in' => today(), 'check_out' => today()->addDay(),
+        ]);
+        ReservationGroup::factory()->create(['company_id' => $company->id, 'code' => 'RSG-TEST-CANCEL', 'status' => 'cancelled', 'check_in' => today(), 'check_out' => today()->addDay()]);
+        ReservationGroup::factory()->create(['company_id' => $company->id, 'code' => 'RSG-TEST-FUTURE', 'status' => 'confirmed', 'check_in' => today()->addDay(), 'check_out' => today()->addDays(2)]);
+        ReservationGroup::factory()->create(['company_id' => $otherCompany->id, 'code' => 'RSG-TEST-OTHER', 'status' => 'confirmed', 'check_in' => today(), 'check_out' => today()->addDay()]);
+
+        $response = $this->actingAs($user)->get(route('dashboard'))->assertOk()->assertSee('Ingresos programados para hoy');
+        $today = $response->viewData('alerts')['reservations_today'];
+        $this->assertCount(2, $today);
+        $this->assertTrue($today->contains(fn ($item) => $item instanceof ReservationGroup && $item->is($group)));
+        $this->assertTrue($today->contains(fn ($item) => $item instanceof Reservation && $item->is($single)));
+    }
+
+    public function test_grid_shortcut_requires_company_and_permission(): void
+    {
+        Permission::findOrCreate('dashboard.view');
+        Permission::findOrCreate('occupancy.view');
+        $user = User::factory()->create(['company_id' => Company::factory()->create()->id]);
+        $user->givePermissionTo('dashboard.view');
+
+        $this->actingAs($user)->get(route('dashboard'))->assertOk()->assertDontSee('Ir a la grilla');
+        $user->givePermissionTo('occupancy.view');
+        $this->get(route('dashboard'))->assertOk()->assertSee('Ir a la grilla')->assertSee(route('occupancy.index'), false);
+    }
 
     public function test_company_user_dashboard_is_scoped_to_their_company_occupancy(): void
     {
@@ -135,7 +181,7 @@ class DashboardCompanyScopeTest extends TestCase
 
         $this->assertCount(1, $alerts['check_out_rooms']);
         $this->assertCount(0, $alerts['pending_balance_rooms']);
-        $this->assertCount(1, $alerts['reservations_today']);
+        $this->assertCount(2, $alerts['reservations_today']);
     }
 
     public function test_global_super_admin_dashboard_sees_company_summary_without_financial_details(): void

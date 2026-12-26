@@ -1275,6 +1275,15 @@ body {
     gap: .65rem;
 }
 
+.stay-payment-balance-stats {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.stay-payment-balance-stats > .check-in-read-balance.is-pending {
+    border-color: #f2b8b5;
+    background: #fff3f2;
+}
+
 .check-in-read-stats > div,
 .check-in-read-section {
     border: 1px solid #d8e0eb;
@@ -1327,6 +1336,10 @@ input[data-stay-price-usd],
 
 .check-in-read-stats .check-in-read-balance.is-pending strong,
 .check-in-read-stats .check-in-read-balance.is-pending > span:last-child {
+    color: #b42318;
+}
+
+.check-in-read-stats .check-in-read-balance.is-pending [data-stay-payment-balance-label] {
     color: #b42318;
 }
 

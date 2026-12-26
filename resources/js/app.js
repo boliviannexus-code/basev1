@@ -5677,11 +5677,17 @@ function initStayPaymentForms(scope = document) {
         const scopeSelect = form.querySelector('[name="scope"]');
         const amount = form.querySelector('[data-stay-payment-amount]');
         const balanceLabel = form.querySelector('[data-stay-payment-balance-label]');
+        const balanceCard = form.querySelector('[data-stay-payment-balance-card]');
+        const balanceTitle = form.querySelector('[data-stay-payment-balance-title]');
+        const balanceStatus = form.querySelector('[data-stay-payment-balance-status]');
+        const balanceUsd = form.querySelector('[data-stay-payment-balance-usd]');
         const checkoutButton = form.querySelector('[data-stay-payment-checkout-button]');
         const canCheckOutToday = form.dataset.canCheckOutToday === '1';
         const canSubmitPayment = form.dataset.canSubmitPayment === '1';
         const checkoutBalance = Number(form.dataset.checkoutBalance || 0);
-        const currency = balanceLabel?.textContent.trim().split(' ').pop() || document.querySelector('meta[name="local-currency-code"]')?.content || 'BOB';
+        const currency = balanceLabel?.dataset.currency || document.querySelector('meta[name="local-currency-code"]')?.content || 'BOB';
+        const exchangeRate = Number(amount?.dataset.paymentExchangeRate || 0);
+        const formatted = (value) => value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
         const selectedBalance = () => Number(scopeSelect?.selectedOptions[0]?.dataset.balance || 0);
 
@@ -5693,7 +5699,14 @@ function initStayPaymentForms(scope = document) {
             }
 
             if (balanceLabel) {
-                balanceLabel.textContent = `${balance.toFixed(2)} ${currency}`;
+                balanceLabel.textContent = `${formatted(balance)} ${currency}`;
+            }
+            if (balanceTitle) balanceTitle.textContent = scopeSelect?.value === 'group' ? 'Saldo grupo' : 'Saldo estancia';
+            if (balanceUsd && exchangeRate > 0) balanceUsd.textContent = `≈ ${formatted(balance / exchangeRate)} USD`;
+            if (balanceCard) balanceCard.classList.toggle('is-pending', balance > 0);
+            if (balanceStatus) {
+                balanceStatus.textContent = balance > 0 ? 'Pendiente de pago' : 'Sin saldo pendiente';
+                balanceStatus.classList.toggle('text-danger', balance > 0);
             }
 
             if (checkoutButton) {

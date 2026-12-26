@@ -36,7 +36,7 @@
                         <span class="text-secondary">Saldo pendiente</span>
                         <span class="badge bg-{{ $status['tone'] }}-lt">{{ $status['label'] }}</span>
                     </div>
-                    <div class="fs-1 fw-bold lh-1"><x-ui.money :amount="$statement->balance" :currency="$statement->currency" :exchange-rate="$exchangeRate" /></div>
+                    <div class="fs-1 fw-bold lh-1"><x-ui.money :amount="$statement->balance" :currency="$statement->currency" :exchange-rate="$exchangeRate" :primary-class="(float) $statement->balance > 0 ? 'text-danger' : null" /></div>
                     <div class="text-secondary small mt-2">{{ $holderName }} · {{ $resourceLabel ?: 'Hospedaje' }}</div>
                 </div>
                 <div class="d-flex flex-wrap gap-2">

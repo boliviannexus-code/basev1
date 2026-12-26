@@ -30,6 +30,10 @@ class AuthController extends Controller
 
         $intendedUrl = $request->session()->pull('url.intended');
 
+        if ($request->user()->company_id !== null && $request->user()->can('occupancy.view')) {
+            return redirect()->route('occupancy.index');
+        }
+
         if ($request->user()->can('dashboard.view')) {
             return redirect()->route('dashboard');
         }

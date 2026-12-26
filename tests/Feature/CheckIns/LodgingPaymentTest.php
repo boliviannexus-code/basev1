@@ -69,6 +69,7 @@ class LodgingPaymentTest extends TestCase
         $this
             ->get(route('stays.account', $stay))
             ->assertOk()
+            ->assertSee('<span class="text-danger">60.00 BOB</span>', false)
             ->assertSee('Pagos realizados')
             ->assertSee($user->name)
             ->assertSee('QR')
@@ -215,6 +216,9 @@ class LodgingPaymentTest extends TestCase
             ->get(route('stays.payments.create', $stay))
             ->assertOk()
             ->assertSee('Estancia actual')
+            ->assertSee('data-stay-payment-balance-card', false)
+            ->assertSee('Saldo estancia')
+            ->assertSee('Pendiente de pago')
             ->assertDontSee('Todo el grupo')
             ->assertDontSee('Deuda todo el grupo');
 
@@ -237,6 +241,7 @@ class LodgingPaymentTest extends TestCase
             ->get(route('stays.payments.create', ['stay' => $stay, 'scope' => 'group']))
             ->assertOk()
             ->assertSee('Todo el grupo')
+            ->assertSee('Saldo grupo')
             ->assertSee('Deuda estancia actual')
             ->assertSee('100.00 BOB')
             ->assertSee('Deuda todo el grupo')

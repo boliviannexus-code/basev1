@@ -61,7 +61,7 @@
     <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header">
-                <div><h2 class="modal-title" id="dashboardReservationsModalTitle">Reservas para hoy</h2><div class="text-body-secondary small">Ingresos confirmados para hoy</div></div>
+                <div><h2 class="modal-title" id="dashboardReservationsModalTitle">Reservas para hoy</h2><div class="text-body-secondary small">Ingresos programados para hoy</div></div>
                 <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
             <div class="modal-body p-0">

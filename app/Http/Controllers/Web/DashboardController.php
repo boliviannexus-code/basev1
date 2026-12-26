@@ -49,7 +49,7 @@ class DashboardController extends Controller
 
     private function operationalAlerts(?int $companyId, CarbonImmutable $today): array
     {
-        $activeReservationStatuses = ['confirmed', 'checked_in'];
+        $activeReservationStatuses = ['pending_payment', 'payment_under_review', 'confirmed', 'checked_in'];
 
         $reservationGroups = ReservationGroup::query()
             ->withoutGlobalScope('company')
@@ -69,7 +69,14 @@ class DashboardController extends Controller
         $todayGroups = (clone $reservationGroups)
             ->with($reservationRelations)
             ->whereIn('status', $activeReservationStatuses)
-            ->whereDate('check_in', $today->toDateString())
+            ->where(function (Builder $query) use ($today, $activeReservationStatuses): void {
+                $query->whereHas('reservations', fn (Builder $reservations): Builder => $reservations
+                    ->whereIn('status', $activeReservationStatuses)
+                    ->whereDate('check_in', $today->toDateString()))
+                    ->orWhere(fn (Builder $group): Builder => $group
+                        ->whereDoesntHave('reservations')
+                        ->whereDate('check_in', $today->toDateString()));
+            })
             ->orderBy('guest_name')
             ->get();
         $todaySingles = (clone $singleReservations)

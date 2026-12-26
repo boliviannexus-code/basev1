@@ -61,6 +61,13 @@
                 </div>
             </div>
         </div>
+        @if (auth()->user()?->company_id !== null && auth()->user()?->can('occupancy.view'))
+            <div class="dashboard-hero-actions">
+                <a href="{{ route('occupancy.index') }}" class="btn btn-primary">
+                    <i class="ti ti-grid-dots me-1"></i>Ir a la grilla
+                </a>
+            </div>
+        @endif
     </div>
 
     @if ($isHistorical)
@@ -137,7 +144,7 @@
             </button>
             <button class="dashboard-alert-card dashboard-alert-card-info" type="button" data-bs-toggle="modal" data-bs-target="#dashboardReservationsModal">
                 <span class="dashboard-alert-icon" aria-hidden="true"><i class="ti ti-calendar-event"></i></span>
-                <div><span>Reservas para hoy</span><strong>{{ $alerts['reservations_today']->count() }}</strong><small>Ingresos confirmados para hoy</small></div>
+                <div><span>Reservas para hoy</span><strong>{{ $alerts['reservations_today']->count() }}</strong><small>Ingresos programados para hoy</small></div>
             </button>
         </div>
     </section>

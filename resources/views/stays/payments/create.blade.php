@@ -36,8 +36,20 @@
         </div>
 
         <div class="col-md-6">
-            <label class="form-label">Saldo disponible</label>
-            <div class="form-control-plaintext fw-semibold {{ $currency === 'USD' ? 'text-success' : '' }}" data-stay-payment-balance-label>{{ $money($balance, $currency) }}</div>
+            <div class="check-in-read-stats stay-payment-balance-stats">
+                <div class="check-in-read-balance {{ (float) $balance > 0 ? 'is-pending' : '' }}" data-stay-payment-balance-card>
+                    <span data-stay-payment-balance-title>{{ $scope === 'group' ? 'Saldo grupo' : 'Saldo estancia' }}</span>
+                    <strong>
+                        <span class="d-inline-flex flex-column lh-sm">
+                            <span data-stay-payment-balance-label data-currency="{{ display_currency($currency) }}">{{ $money($balance, $currency) }}</span>
+                            @if ($exchangeRate > 0)
+                                <small class="text-success mt-1" data-stay-payment-balance-usd>≈ {{ $money((float) $balance / $exchangeRate, 'USD') }}</small>
+                            @endif
+                        </span>
+                    </strong>
+                    <span @class(['text-danger' => (float) $balance > 0]) data-stay-payment-balance-status>{{ (float) $balance > 0 ? 'Pendiente de pago' : 'Sin saldo pendiente' }}</span>
+                </div>
+            </div>
             @if ($isMultipleStay)
                 <div class="form-hint vstack gap-1 mt-1">
                     <div class="d-flex justify-content-between gap-3">
